@@ -2,6 +2,7 @@
 SPDX-License-Identifier: CC-BY-SA-4.0
 Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 -->
+```bash
 # Clone the repository
 git clone https://github.com/metadatastician/cadastra.git
 cd cadastra
@@ -14,8 +15,8 @@ toolbox create cadastra-dev
 toolbox enter cadastra-dev
 # Install dependencies manually
 
-# Verify setup
-just check   # or: cargo check / mix compile / etc.
+# Verify setup (install just first; then install anything reported MISSING)
+just deps    # Check required tools are installed
 just test    # Run test suite
 ```
 

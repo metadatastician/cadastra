@@ -22,11 +22,14 @@ guix shell -D -f guix.scm
 
 === Option B: Manual
 
+Install `just` first; `just deps` then lists any other required tool
+that is missing. Install those before building or testing.
+
 [source,bash]
 ----
 git clone https://github.com/metadatastician/cadastra.git
 cd cadastra
-just setup-dev
+just deps           # reports which required tools (gh, jq, zig, ...) are missing
 ----
 
 == Build
@@ -49,7 +52,7 @@ just test
 ----
 cadastra/
 ├── tools/estate-migration-toolkit/  # The scan + migration toolkit
-├── docs/status/estate-triage-report.csv  # Latest scan output
+├── docs/status/estate-triage-report.csv  # Committed scan snapshot
 ├── src/interface/Abi/    # Idris2 ABI definitions (RSR scaffold example)
 ├── src/interface/ffi/    # Zig FFI bridge (RSR scaffold example)
 ├── tests/                # Test suite
@@ -68,7 +71,7 @@ just build          # Build the ABI/FFI seam (zig build)
 just test           # Run tests (zig build test)
 just doctor         # Self-diagnostic
 just lint           # Lint and format
-just panic-scan     # Security scan via panic-attacker
+just assail         # Security scan (panic-attack; skipped with a WARN if absent)
 just tour           # Guided tour of the codebase
 ----
 
@@ -78,8 +81,11 @@ just tour           # Guided tour of the codebase
 ----
 just lint           # Format and lint
 just test           # All tests pass
-just panic-scan     # No new security issues
+just assail         # Review the panic-attack output
 ----
+
+`just assail` exits 0 with a WARN line when `panic-attack` is not installed;
+check that the scan actually ran before relying on it.
 
 == Contractile Invariants
 
