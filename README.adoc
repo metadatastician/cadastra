@@ -36,9 +36,13 @@ Cadastra is the estate's *observer*: it scans the repos under the
 `hyperpolymath` and `metadatastician` GitHub orgs (plus local checkouts),
 classifies each one (`CLEAN` / `MIGRATE` / `KILL` / `DONE` / `FORK`), flags
 anti-patterns (banned languages, missing Hexadeca FFI layering, Deno-not-Bun,
-etc.), and writes the result to `docs/status/estate-triage-report.csv` — the
+etc.), and writes the result to `estate-triage-report.csv` in the current
+directory (the committed snapshot is `docs/status/estate-triage-report.csv`) — the
 canonical answer to "what is actually out there, and what state is it in",
 as observed by running the tool, not as claimed by status docs.
+A scan can exit 0 with a partial or header-only report (for example when
+`gh` is not logged in), so check that the report lists repositories from
+every organisation you scanned before relying on it.
 
 It was scaffolded from the *Rhodium Standard Repository (RSR)* template, so it
 also ships with CI/CD, machine-readable project metadata, an AI-agent
@@ -54,13 +58,18 @@ the authoritative identity record (IS / IS-NOT boundaries).
 [source,bash]
 ----
 # From the repo root:
-just                       # lists all phases (build, test, validate, audit, ...)
+just                       # lists all recipes (build, test, lint, audit, ...)
 
-# Run the estate scan (writes estate-triage-report.csv):
-./tools/estate-migration-toolkit/scripts/estate-scan.sh --github hyperpolymath metadatastician
+# Run the estate scan (needs gh logged in, plus jq and git). It writes
+# estate-triage-report.csv in the current directory, so run it outside the
+# checkout (a stray file there fails the root check below):
+repo=$PWD scan_dir=$(mktemp -d)
+(cd "$scan_dir" &&
+  bash "$repo/tools/estate-migration-toolkit/scripts/estate-scan.sh" --github hyperpolymath metadatastician)
+ls -l "$scan_dir/estate-triage-report.csv"
 
-# Check the repo still satisfies the RSR shape:
-just validate               # structure + metadata checks
+# Check the repo root still matches the RSR allowlist:
+bash scripts/check-root-shape.sh
 ----
 
 See `tools/estate-migration-toolkit/README.md` for the full toolkit (rollout,
@@ -79,7 +88,7 @@ deprecation, and migration scripts that consume the triage report).
   scanning), multi-forge mirroring, and RSR anti-pattern enforcement.
 * *Supply-chain & reproducibility* — container layering (stapeln), Guix shells,
   SBOM, and signing hooks.
-* *Governance* — `GOVERNANCE.adoc`, `MAINTAINERS.adoc`, `.github/` community health
+* *Governance* — `GOVERNANCE.md`, `MAINTAINERS.adoc`, `.github/` community health
   files, and a release `AUDIT.adoc` gate.
 
 == Repository map
@@ -92,7 +101,7 @@ deprecation, and migration scripts that consume the triage report).
 | `.machine_readable/`      | Project metadata, policies, contractiles, AI configs.
 | `src/interface/`          | Typed ABI (Idris2) + FFI (Zig) + generated headers.
 | `docs/`                   | Onboarding, status, governance, practice, decisions.
-| `build/`, `Justfile`      | Task orchestration (`just` phases delegate to `build/just/*.just`).
+| `Justfile`                | Task orchestration (run `just` to list recipes).
 | `.github/`                | Workflows + community health files.
 | `tests/`, `benches/`      | Test suites and benchmarks.
 |===

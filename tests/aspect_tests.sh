@@ -81,14 +81,21 @@ fi
 # Coq/Lean dangerous patterns. Scoped to actual proof-source extensions (not
 # .adoc/.md) and excludes lines that *describe* the ban (e.g. "NO Admitted
 # allowed", a doc bullet "- `sorry` (Lean4)") rather than use the pattern.
-DANGEROUS_PROOF=$(find src/ verification/ -type f \( -name "*.v" -o -name "*.lean" -o -name "*.agda" -o -name "*.idr" -o -name "*.hs" \) 2>/dev/null \
-    -exec grep -Hn '\bAdmitted\b\|\bsorry\b\|\bunsafeCoerce\b\|\bObj\.magic\b' {} + 2>/dev/null \
-    | grep -v "test" | grep -v "comment" \
-    | grep -viE 'no .*(allowed|permitted)|not allowed|\bbanned\b|\bforbidden\b|\(Lean4\)|\(Coq\)|\(Haskell\)' || true)
+# awk (not grep) so that "no match" is exit 0 and a failed find or read is not
+# hidden: an unreadable proof tree must fail this check, not pass it.
+if ! PROOF_HITS=$(find src/ verification/ -type f \( -name "*.v" -o -name "*.lean" -o -name "*.agda" -o -name "*.idr" -o -name "*.hs" \) \
+    -exec awk '/(^|[^[:alnum:]_])(Admitted|sorry|unsafeCoerce|Obj[.]magic)([^[:alnum:]_]|$)/ { printf "%s:%d:%s\n", FILENAME, FNR, $0 }' {} +); then
+    fail "Could not scan proof sources (find or read error above)"
+    PROOF_SCAN_FAILED=1
+    DANGEROUS_PROOF=""
+else
+    DANGEROUS_PROOF=$(printf '%s\n' "$PROOF_HITS" \
+        | grep -viE 'no .*(allowed|permitted)|not allowed|\bbanned\b|\bforbidden\b|\(Lean4\)|\(Coq\)|\(Haskell\)' || true)
+fi
 if [ -n "$DANGEROUS_PROOF" ]; then
     fail "Dangerous proof patterns found:"
     echo "$DANGEROUS_PROOF" | head -5
-else
+elif [ -z "${PROOF_SCAN_FAILED:-}" ]; then
     pass "No dangerous proof patterns (Admitted, sorry, unsafeCoerce)"
 fi
 
