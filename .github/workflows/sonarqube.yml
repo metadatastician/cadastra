@@ -1,11 +1,10 @@
-# This workflow is managed by gh actions-lock.
 # SPDX-License-Identifier: MPL-2.0
-# This workflow is managed by gh actions-lock.
-# SonarQube Cloud (SonarCloud) static analysis. Analysis scope + exclusions live
-# in sonar-project.properties. Requires the SONAR_TOKEN repository secret
-# (Settings -> Secrets and variables -> Actions) and a SonarCloud project:
-# https://sonarcloud.io/project/overview?id=hyperpolymath_rsr-template-repo
-# Mirrors the boj-server arrangement.
+# SonarQube Cloud scan via the standards reusable workflow, whose preflight
+# names the fault class (token-absent, token-rejected, project-missing...)
+# instead of a bare scanner exit. The secret is passed explicitly by name;
+# never `secrets: inherit` (standards#1108).
+# Requires the SONAR_TOKEN repository secret (Settings > Secrets and
+# variables > Actions) and a SonarCloud project for this repository.
 name: SonarQube
 on:
   push:
@@ -17,19 +16,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
-  actions: read
   contents: read
 jobs:
   sonarqube:
-    name: SonarQube
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0   # full history for accurate new-code detection
-      - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v9.0.0
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    permissions:
+      contents: read
+    uses: metadatastician/standards/.github/workflows/sonarqube-reusable.yml@cf7e04bddd04ad667a063b5a053c1f92a14689f3
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
