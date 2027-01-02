@@ -2,8 +2,15 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # check-lock-sync.sh — verify .github/workflows/actions.lock is in sync with the
-# workflow YAML, in BOTH directions (including job-level reusable-workflow refs),
-# AND that the lockfile is TRANSITIVELY CLOSED.
+# workflow YAML, in BOTH directions, AND that the lockfile is TRANSITIVELY CLOSED.
+# Job-level reusable-workflow refs (owner/repo/.github/workflows/x.yml@<sha>) are
+# NOT lockfile entries: `gh actions-lock` does not handle them, its
+# --verify-local reports them as unused/stale, and the Actions backend rejects
+# the SHA-as-ref dependency records they drag in. They are pinned inline by full
+# SHA and checked as such by workflow-linter.yml. Demanding a lock entry for
+# them (the old clause 1) made this gate and --verify-local unsatisfiable
+# together, and steered developers into the fatal present-but-unresolvable
+# state described below. Clause 2 still fails if such an entry reappears.
 #
 # Three clauses, each of which alone is insufficient:
 #
@@ -87,6 +94,7 @@ function norm(r,   at, path, ref, n, parts) {
   path = substr(r, 1, at - 1); ref = substr(r, at + 1)
   if (path == "" || ref == "") return ""
   if (substr(path, 1, 2) == "./" || substr(path, 1, 2) == "$/") return ""   # local action
+  if (path ~ /\/\.github\/workflows\/[^\/]+\.ya?ml$/) return ""  # job-level reusable workflow: inline SHA pin, not a lock entry
   if (split(path, parts, "/") < 2) return ""
   return parts[1] "/" parts[2] "@" ref
 }
@@ -288,7 +296,7 @@ END {
     exit 1
   }
   printf "actions.lock is in sync and transitively closed:\n"
-  printf "  * every uses: is locked under its own workflow path (job-level reusable refs included)\n"
+  printf "  * every step-level uses: is locked under its own workflow path (job-level reusable refs are inline SHA pins, not lock entries)\n"
   printf "  * every lockfile entry is still referenced\n"
   printf "  * every ref named in the lockfile resolves to a dependencies: record (0 dangling edges)\n"
   printf "  * every workflow file has a lockfile key (zero-uses: workflows included)\n"
